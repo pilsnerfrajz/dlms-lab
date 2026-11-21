@@ -39,14 +39,18 @@ Run an isolated three-service Docker Compose setup (plus Wireshark on the host):
 
 4. Reference Documentation & Research
 - Protocol Specs: DLMS UA Core Specifications (https://www.dlms.com/core-specifications/) - Blue Book (COSEM Interface Classes/OBIS codes) and Green Book (xDLMS APDUs, cipher tags, and TCP/UDP Wrapper headers).
-- Threat Research & Talks:
+- Threat Research & Incident Reports:
+  - CERT Polska Incident Report (29 December 2025): Energy Sector Incident Report (https://cert.pl/en/posts/2026/01/incident-report-energy-sector-2025/)
   - PHOENi2X EU Project Blog: The Hidden Cyber Threats in Smart Meters: Inside DLMS/COSEM (https://phoeni2x.eu/2025/07/01/the-hidden-cyber-threats-in-smart-meters-inside-dlms-cosem-attacks/)
   - PHOENi2X Paper on Zenodo: Attacking the DLMS/COSEM Advanced Metering Infrastructure (https://zenodo.org/records/16994928)
   - DLMS UA Webinar: Overcoming DLMS Smart Metering Challenges (https://www.youtube.com/watch?v=3RMb-alHTHY)
 
 5. Step-by-Step Execution Plan
-    1. Containerize Lab: Build docker-compose.yml with meter, client, and suricata services on an isolated Docker bridge network to eliminate host OS background noise.
-    2. Capture Baselines: Run Python GET polling scripts in the client container (cleartext and AES-GCM modes) while recording baseline PCAPs in the suricata container.
-    3. Simulate Firmware Attacks: Trigger Class 18 Image Transfer sequences (normal updates and verification-bypass attempts) from the client container in both security modes; save attack PCAPs.
-    4. Analyze & Write Rules: Open the PCAPs in Wireshark on the host to map cleartext hex offsets (Wrapper + 0xC3 + Class 0x0012 + OBIS) and measure encrypted block-transfer packet sizes/rates; write Suricata rules for both.
-    5. Validate & Publish: Replay PCAPs in the suricata container to verify zero false positives on baselines, optionally scale meter replicas to test multi-device bursts, and publish the repo (/simulator, /attacks, /rules, /pcaps, and README).
+1. Containerize Lab: Build docker-compose.yml with meter, client, and suricata services on an isolated Docker bridge network to eliminate host OS background noise.
+2. Capture Baselines: Run Python GET polling scripts in the client container (cleartext and AES-GCM modes) while recording baseline PCAPs in the suricata container.
+3. Simulate Firmware Attacks: Trigger Class 18 Image Transfer sequences (normal updates and verification-bypass attempts) from the client container in both security modes; save attack PCAPs.
+4. Analyze & Write Rules: Open the PCAPs in Wireshark on the host to map cleartext hex offsets (Wrapper + 0xC3 + Class 0x0012 + OBIS) and measure encrypted block-transfer packet sizes/rates; write Suricata rules for both.
+5. Validate & Publish: Replay PCAPs in the suricata container to verify zero false positives on baselines, optionally scale meter replicas to test multi-device bursts, and publish the repo (/simulator, /attacks, /rules, /pcaps, and README).
+
+6. Real-World Precedent (Polish Energy Sector Attack, Dec 2025)
+Detecting unauthorized firmware uploads is directly grounded in real-world OT threat activity. During the coordinated 29 December 2025 cyberattacks against at least 30 wind and solar farms in Poland (documented by CERT Polska), threat actors abused default credentials on Hitachi RTU560 controllers to upload corrupted ELF firmware (patched with 0xFF bytes at the entry point). This forced the controllers into an infinite reboot loop and severed Distribution System Operator (DSO) monitoring and control (MITRE ATT&CK for ICS T0857 / T0892). While that incident used the RTUs' web management interface rather than DLMS/COSEM, it demonstrates that adversaries actively weaponize malicious firmware updates to brick distributed grid equipment—making Class 18 Image Transfer monitoring a high-value detection for AMI environments.
