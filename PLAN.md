@@ -1,46 +1,52 @@
-DLMS/COSEM SURICATA DETECTION PROJECT SUMMARY & PLAN
+DLMS/COSEM SURICATA DETECTION PROJECT PLAN
 
 1. Detection Opportunity
-In production Advanced Metering Infrastructure (AMI), routine traffic consists almost exclusively of small, periodic GET requests for meter readings. Firmware updates—handled via COSEM Image Transfer (Interface Class 18, OBIS 0.0.44.0.0.255)—occur rarely and only during scheduled maintenance windows. Combining function-code inspection with payload-volume burst detection on TCP/UDP port 4059 provides reliable coverage across both unencrypted and encrypted deployments.
+In production Advanced Metering Infrastructure (AMI), routine traffic consists almost exclusively of small, periodic GET requests for meter readings. Firmware updates—handled via COSEM Image Transfer (Interface Class 18, OBIS 0.0.44.0.0.255)—occur rarely and only during scheduled maintenance windows. Combining function-code inspection with payload-volume burst detection on TCP/UDP port 4059 covers both unencrypted and encrypted deployments.
 
-2. Detection Targets (What to Match in Suricata)
-Because Suricata lacks a native DLMS/COSEM application-layer parser, rules inspect raw TCP/UDP payloads on port 4059:
-
-- Cleartext / Auth-Only Function & Object Matching (Unencrypted APDUs):
-  - Match the ACTION-Request tag (0xC3) paired with Class ID 0x0012 (18) and OBIS hex 00 00 2C 00 00 FF (0.0.44.0.0.255), targeting Method 0x01 (image_transfer_initiate) or Method 0x04 (image_activate).
-  - Integrity Verification Bypasses: Flag Method 0x04 (image_activate) occurring without a preceding Method 0x03 (image_verify) success response, or repeated verification failures.
-- Encrypted Traffic Detection (Ciphered APDUs, tags 0xCB or 0xDB):
-  - Function Code Visibility: When service-specific ciphering is used, match the outer glo-action-request tag (0xCB) to distinguish ACTION commands from routine glo-get-request polling (0xC8).
-  - Payload Burst & Size Anomalies: Even when general-glo-ciphering (0xDB) hides the command type, firmware block transfers (image_block_transfer) generate sustained bursts of large, uniform packets. Use Suricata payload size checks (dsize) combined with threshold or detection_filter rules to alert on high packet counts/byte volumes from a single source IP over short intervals.
-- Secondary High-Risk Targets:
+2. Detection Targets (Suricata Rules on Port 4059)
+- Cleartext / Auth-Only APDUs:
+  - Image Transfer (Class 18 / 0x0012, OBIS 0.0.44.0.0.255 / hex 00 00 2C 00 00 FF): Match ACTION-Request (0xC3) for Method 0x01 (image_transfer_initiate) or Method 0x04 (image_activate), plus Method 0x04 occurring without a preceding Method 0x03 (image_verify) success response.
   - Disconnect Control (Class 70 / 0x0046, OBIS 0.0.96.3.10.255 / hex 00 00 60 03 0A FF): Remote breaker open/close ACTION commands (Methods 0x01 and 0x02).
-  - Weak Association Handshakes (AARQ, tag 0x60): Plaintext Low-Level Security (LLS) passwords or unauthenticated sessions.
-  - Unauthorized Source IPs: Any ACTION (0xC3 / 0xCB) or SET (0xC1 / 0xC9) command originating outside your designated Head-End System (HES) allowlist.
+  - Weak Handshakes & Unauthorized Sources: Plaintext Low-Level Security (LLS) passwords in AARQ (0x60) frames, or any SET/ACTION command originating outside the Head-End System (HES) allowlist.
+- Encrypted APDUs (AES-GCM, tags 0xCB or 0xDB):
+  - Function Tag Inspection: Match outer glo-action-request (0xCB) tags to separate ACTION commands from routine glo-get-request (0xC8) polling.
+  - Payload Burst & Size Anomalies: Use dsize paired with threshold/detection_filter rules to flag sustained bursts of large, uniform packets (image_block_transfer) from a single source IP.
 
-3. Software and Testing Stack
-- IDS Engine: Suricata (https://suricata.io/) - Custom payload and threshold rules on tcp/udp any any -> any 4059.
-- Packet Analysis: Wireshark (https://www.wireshark.org/) - Built-in DLMS/COSEM dissector (supports configuring decryption keys to verify encrypted test captures).
-- Simulators and Traffic Generators:
-  - Gurux.DLMS.Net (https://github.com/gurux/gurux.dlms.net) - Contains Gurux.DLMS.Simulator (includes default ImageTransfer object and AES-GCM security support).
-  - GXDLMSDirector (https://github.com/Gurux/GXDLMSDirector) - GUI client supporting Image Transfer file uploads and configurable Security Policies (None, Authentication, Encryption, AuthenticationEncryption).
-  - Gurux.DLMS.Python (https://github.com/Gurux/Gurux.DLMS.Python) and u9n/dlms-cosem (https://github.com/u9n/dlms-cosem) - Python libraries for scripting custom ACTION commands and malformed APDUs.
-  - nyctophile-1/Meter-Simulator (https://github.com/nyctophile-1/Meter-Simulator) - Lightweight C# proof-of-concept meter endpoint.
+3. Docker Lab Architecture & Tools per Container
+Run an isolated three-service Docker Compose setup (plus Wireshark on the host):
 
-4. Documentation, Research, and Existing Rules
-- Existing Suricata Rules: No major public Suricata ruleset exists specifically for DLMS/COSEM; custom byte-level and threshold rule writing is the standard approach.
-- Protocol Specifications: DLMS User Association Core Specifications (https://www.dlms.com/core-specifications/) - Blue Book (COSEM Interface Classes/OBIS codes) and Green Book (xDLMS APDUs, ciphered tags, and TCP/UDP Wrapper headers).
-- Threat Research and Talks:
+- Container 1: meter (Virtual Smart Meter)
+  - Base Image: mcr.microsoft.com/dotnet/sdk:9.0
+  - Tool to Run: Gurux.DLMS.Simulator.Net (built from https://github.com/gurux/gurux.dlms.net)
+  - Role: Listens on TCP/UDP port 4059 (-p 4059 -x simulator_template.xml) serving COSEM objects including Class 18 ImageTransfer, with configurable security (None, LLS, HLS, AES-GCM).
+
+- Container 2: client (Baseline & Attack Traffic Generator)
+  - Base Image: python:3.12-slim
+  - Tools to Run: Custom Python scripts using gurux-dlms (pip install gurux-dlms) or dlms-cosem (pip install dlms-cosem)
+  - Role: Connects to meter:4059 to generate automated GET polling baselines and execute Class 18 firmware-transfer ACTION sequences (both valid updates and verification-bypass attacks).
+
+- Container 3: suricata (IDS Sensor & Packet Capture)
+  - Base Image: jasonish/suricata:latest (configured with network_mode: "service:meter" and NET_ADMIN / NET_RAW capabilities)
+  - Tools to Run:
+    - suricata -i eth0 -S /var/lib/suricata/rules/custom.rules (live detection, outputting alerts to /var/log/suricata/eve.json)
+    - suricata -r /pcaps/capture.pcap -S /var/lib/suricata/rules/custom.rules (offline PCAP rule validation)
+    - tcpdump -i eth0 port 4059 -w /pcaps/capture.pcap (or Suricata pcap-log output to save baseline and attack captures)
+
+- Host Machine (Offline Protocol Inspection)
+  - Tools to Run:
+    - Wireshark (https://www.wireshark.org/) with its built-in DLMS/COSEM dissector (configure encryption keys in protocol preferences to verify AES-GCM captures).
+    - GXDLMSDirector (https://github.com/Gurux/GXDLMSDirector) (optional Windows GUI client if exposing port 4059 to the host for manual ad-hoc testing).
+
+4. Reference Documentation & Research
+- Protocol Specs: DLMS UA Core Specifications (https://www.dlms.com/core-specifications/) - Blue Book (COSEM Interface Classes/OBIS codes) and Green Book (xDLMS APDUs, cipher tags, and TCP/UDP Wrapper headers).
+- Threat Research & Talks:
   - PHOENi2X EU Project Blog: The Hidden Cyber Threats in Smart Meters: Inside DLMS/COSEM (https://phoeni2x.eu/2025/07/01/the-hidden-cyber-threats-in-smart-meters-inside-dlms-cosem-attacks/)
   - PHOENi2X Paper on Zenodo: Attacking the DLMS/COSEM Advanced Metering Infrastructure (https://zenodo.org/records/16994928)
   - DLMS UA Webinar: Overcoming DLMS Smart Metering Challenges (https://www.youtube.com/watch?v=3RMb-alHTHY)
 
-5. Updated Project Plan
-1. Baseline Capture (Unencrypted & Encrypted): Run Gurux.DLMS.Simulator on TCP port 4059. Connect GXDLMSDirector to capture two clean baseline PCAPs of routine GET polling: one without encryption and one with AuthenticationEncryption (AES-GCM) enabled.
-2. Firmware Transfer Capture: Using GXDLMSDirector's Image Transfer feature, push a test binary to the simulator under both security modes and save the resulting PCAPs.
-3. Traffic & Byte Comparison: Open all four PCAPs in Wireshark to compare:
-   - Exact byte offsets for the 8-byte TCP Wrapper, ACTION-Request (0xC3), Class 0x0012, and OBIS 00 00 2C 00 00 FF in unencrypted traffic.
-   - Outer cipher tags (0xCB / 0xDB), packet sizes (dsize), and packet-per-second rates during encrypted block transfers vs. baseline GET polling.
-4. Write Suricata Rules:
-   - Rule Set A: Exact hex/offset signatures for cleartext Class 18 ACTION requests and Disconnect Control commands.
-   - Rule Set B: Function-tag (0xCB) and threshold/dsize burst rules for encrypted firmware transfer anomalies.
-5. Validate & Tune: Run "suricata -r capture.pcap -S custom.rules" across all four PCAPs to verify that attack captures trigger alerts while baseline captures produce zero false positives.
+5. Step-by-Step Execution Plan
+    1. Containerize Lab: Build docker-compose.yml with meter, client, and suricata services on an isolated Docker bridge network to eliminate host OS background noise.
+    2. Capture Baselines: Run Python GET polling scripts in the client container (cleartext and AES-GCM modes) while recording baseline PCAPs in the suricata container.
+    3. Simulate Firmware Attacks: Trigger Class 18 Image Transfer sequences (normal updates and verification-bypass attempts) from the client container in both security modes; save attack PCAPs.
+    4. Analyze & Write Rules: Open the PCAPs in Wireshark on the host to map cleartext hex offsets (Wrapper + 0xC3 + Class 0x0012 + OBIS) and measure encrypted block-transfer packet sizes/rates; write Suricata rules for both.
+    5. Validate & Publish: Replay PCAPs in the suricata container to verify zero false positives on baselines, optionally scale meter replicas to test multi-device bursts, and publish the repo (/simulator, /attacks, /rules, /pcaps, and README).
