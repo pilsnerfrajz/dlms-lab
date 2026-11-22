@@ -1,0 +1,46 @@
+services:
+  meter:
+    build: ./simulator
+    container_name: dlms-meter
+    stdin_open: true
+    tty: true
+    networks:
+      - ot_net
+    ports:
+      - "127.0.0.1:4059:4059"
+    volumes:
+      - meter_data:/data
+
+  suricata:
+    image: jasonish/suricata:latest
+    container_name: dlms-suricata
+    network_mode: "service:meter"
+    depends_on:
+      - meter
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+      - SYS_NICE
+    volumes:
+      - ./rules:/var/lib/suricata/rules
+      - ./logs:/var/log/suricata
+      - ./pcaps:/pcaps
+    command: -i eth0 -S /var/lib/suricata/rules/dlms.rules
+
+  client:
+    build: ./client
+    container_name: dlms-client
+    networks:
+      - ot_net
+    depends_on:
+      - meter
+    volumes:
+      - ./attacks:/attacks
+    command: ["tail", "-f", "/dev/null"]
+
+networks:
+  ot_net:
+    driver: bridge
+
+volumes:
+  meter_data:
