@@ -1,0 +1,36 @@
+##### Start tcpdump, run command and stop tcpdump #####
+# 1. Start unbuffered capture (-U) and wait 1s for tcpdump to bind
+docker exec -d dlms-suricata tcpdump -U -i eth0 port 4059 -w /pcaps/test.pcap && sleep 1
+
+# 2. Run your client script
+docker exec dlms-client python3 /attacks/test_action.py
+
+# 3. Send SIGINT (-INT) to flush packets cleanly to pcaps/test.pcap
+docker exec dlms-suricata pkill -INT tcpdump
+
+
+##### Docker commands #####
+docker compose up -d                # Start all containers in background
+docker compose up -d --build        # Rebuild images (after Dockerfile changes) and start
+docker compose down                 # Stop and remove containers
+docker compose ps                   # Check running status
+docker logs dlms-meter              # Check simulator output and client credentials
+docker logs --tail 20 dlms-suricata # Check Suricata startup and rule-loading errors
+
+
+##### Run scripts #####
+docker exec dlms-client python3 /attacks/explore.py
+docker exec dlms-client python3 /attacks/image.py
+
+
+##### Suricata commands #####
+# Reload rules live after editing rules/dlms.rules
+docker exec dlms-suricata suricatasc -c reload-rules
+
+# Restart Suricata if you modify docker-compose.yml (wait ~3s for rule load)
+docker compose up -d suricata && sleep 3
+
+# Inspect alerts or clear old log entries before a new test
+grep '"event_type":"alert"' logs/eve.json
+grep '"signature_id":1000002' logs/eve.json
+> logs/eve.json
