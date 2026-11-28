@@ -1,18 +1,13 @@
-# DLMS Image Transfer
-# alert tcp any any -> any 4059 (msg:"DLMS/COSEM Traffic Detected on Port 4059"; flow:to_server,established; sid:1000001; rev:1;)
-alert tcp any any -> any 4059 (msg:"DLMS/COSEM Class 18 Image Transfer Initiate"; flow:to_server,established; content:"|00 01|"; depth:2; content:"|c3 01|"; offset:8; depth:2; content:"|00 12 00 00 2c 00 00 ff 01|"; offset:11; depth:9; sid:1000002; rev:1;)
+# DLMS Image Transfer Rules
+alert tcp any any -> any 4059 (msg:"DLMS/COSEM Class 18 Image Transfer Initiate"; flow:to_server,established; content:"|00 01|"; content:"|c3|"; distance:6; within:1; content:"|00 12 00 00 2c 00 00 ff 01|"; distance:2; within:9; fast_pattern; flowbits: unset, dlms_image_verify; sid:1000001; rev:1;)
+alert tcp any any -> any 4059 (msg:"DLMS/COSEM Class 18 Image Transfer Activate"; flow:to_server,established; content:"|00 01|"; content:"|c3|"; distance:6; within:1; content:"|00 12 00 00 2c 00 00 ff 04|"; distance:2; within:9; fast_pattern; sid:1000002; rev:1;)
+
+# Mark the verify with flowbits, but don't alert on it. This allows us to detect an activate without a prior verify.
+alert tcp any any -> any 4059 (msg:"DLMS/COSEM Class 18 Image Transfer Verify"; flow:to_server,established; content:"|00 01|"; content:"|c3|"; distance:6; within:1; content:"|00 12 00 00 2c 00 00 ff 03|"; distance:2; within:9; fast_pattern; flowbits: set, dlms_image_verify; flowbits: noalert; sid:1000003; rev:1;)
+
+# Trigger additional alert if the image is activated without a prior verify
+alert tcp any any -> any 4059 (msg:"DLMS/COSEM Class 18 Image Transfer Activate Without Verification"; flow:to_server,established; content:"|00 01|"; content:"|c3|"; distance:6; within:1; content:"|00 12 00 00 2c 00 00 ff 04|"; distance:2; within:9; fast_pattern; flowbits: isnotset, dlms_image_verify; sid:1000004; rev:1;)
 
 
-
-
-# Method 2: Image Block Transfer
-alert tcp any any -> any 4059 (msg:"DLMS/COSEM Class 18 Image Block Transfer"; flow:to_server,established; content:"|00 01|"; depth:2; content:"|c3 01|"; offset:8; depth:2; content:"|00 12 00 00 2c 00 00 ff 02|"; offset:11; depth:9; sid:1000003; rev:1;)
-
-# Method 3: Image Verify
-alert tcp any any -> any 4059 (msg:"DLMS/COSEM Class 18 Image Verify"; flow:to_server,established; content:"|00 01|"; depth:2; content:"|c3 01|"; offset:8; depth:2; content:"|00 12 00 00 2c 00 00 ff 03|"; offset:11; depth:9; sid:1000004; rev:1;)
-
-# Method 4: Image Activate
-alert tcp any any -> any 4059 (msg:"DLMS/COSEM Class 18 Image Activate"; flow:to_server,established; content:"|00 01|"; depth:2; content:"|c3 01|"; offset:8; depth:2; content:"|00 12 00 00 2c 00 00 ff 04|"; offset:11; depth:9; sid:1000005; rev:1;)
-
-# Anomaly: 32+ consecutive 0xFF bytes inside a Class 18 Image Block
-alert tcp any any -> any 4059 (msg:"DLMS/COSEM Class 18 Firmware Block Filled with 0xFF"; flow:to_server,established; content:"|c3 01|"; offset:8; depth:2; content:"|00 12 00 00 2c 00 00 ff 02|"; offset:11; depth:9; content:"|ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff ff|"; distance:0; sid:1000006; rev:1;)
+# Offset test, should not trigger when split_packets.py runs, but may trigger sometimes if the packet is sent in one piece.
+alert tcp any any -> any 4059 (msg:"[TESTING WITH split_packets.py] DLMS/COSEM Class 18 Image Transfer Initiate (Fixed Offset)"; flow:to_server,established; content:"|00 01|"; offset:0; depth:2; content:"|c3|"; offset:8; depth:1; content:"|00 12 00 00 2c 00 00 ff 01|"; offset:11; depth:9; fast_pattern; sid:1000099; rev:1;)
