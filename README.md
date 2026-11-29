@@ -23,23 +23,29 @@ The lab runs three services via Docker Compose, defined in `docker-compose.yaml`
 * **`dlms-suricata`:** Suricata IDS inspecting traffic on port `4059` using `rules/dlms.rules` and writing alerts to `logs/eve.json`.
 
 ### Running the Lab
-1. Start the containers:
+1. Clone the repo:
+```bash
+git clone https://github.com/pilsnerfrajz/dlms-lab.git
+
+cd dlms-lab
+```
+2. Start the containers:
 ```bash
 docker compose up -d
 ```
-2. Execute an attack script:
+3. Execute an attack script:
 ```bash
 docker exec dlms-client python3 -u /attacks/fw_plain_transfer.py
 ```
-3. Display triggered alerts:
+4. Display triggered alerts:
 ```bash
 jq -r 'select(.event_type=="alert") | "\(.alert.signature_id): \(.alert.signature)"' logs/eve.json
 ```
-4. Reload rules in Suricata container if they are modified:
+5. Reload rules in Suricata container if they are modified:
 ```bash
 docker exec dlms-suricata suricatasc -c reload-rules
 ```
-5. Stop the lab:
+6. Stop the lab:
 ```bash
 docker compose down
 ```
