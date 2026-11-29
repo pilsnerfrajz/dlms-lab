@@ -1,12 +1,14 @@
 ##### Start tcpdump, run command and stop tcpdump #####
+docker compose up -d
+
 # 1. Start unbuffered capture (-U) and wait 1s for tcpdump to bind
 docker exec -d dlms-suricata tcpdump -U -i eth0 port 4059 -w /pcaps/test.pcap && sleep 1
 
 # 2. Run your client script
-docker exec dlms-client python3 /attacks/test_action.py
+docker exec dlms-client python3 /attacks/fw_transfer.py
 
 # 3. Send SIGINT (-INT) to flush packets cleanly to pcaps/test.pcap
-docker exec dlms-suricata pkill -INT tcpdump
+sleep 0.5 && docker exec dlms-suricata pkill -INT tcpdump
 
 
 ##### Docker commands #####
@@ -34,3 +36,12 @@ docker compose up -d suricata && sleep 3
 grep '"event_type":"alert"' logs/eve.json
 grep '"signature_id":1000002' logs/eve.json
 > logs/eve.json
+
+
+
+suricata -r pcaps/polish-attack-ish.pcap -k none -l logs -S rules/dlms.rules
+
+
+docker compose stop -t 1 suricata && rm -f logs/eve.json && docker compose up -d suricata && sleep 3
+docker exec dlms-client python3 -u /attacks/fw_transfer.py
+jq -r 'select(.event_type=="alert") | "\(.alert.signature_id): \(.alert.signature)"' logs/eve.json
