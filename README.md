@@ -5,10 +5,12 @@ A containerized testbed for simulating DLMS/COSEM firmware transfer attacks (Cla
 For protocol analysis, packet structures, and rule design rationale, see the accompanying technical report.
 
 ## Requirements
-- Suricata
 - Docker
-- Python
-- Wireshark (optional)
+
+Optional host tools:
+- Wireshark 
+- Suricata (for offline replay)
+- jq
 
 ## Architecture
 
@@ -37,8 +39,16 @@ jq -r 'select(.event_type=="alert") | "\(.alert.signature_id): \(.alert.signatur
 ```bash
 docker exec dlms-suricata suricatasc -c reload-rules
 ```
+5. Stop the lab:
+```bash
+docker compose down
+```
 
 #### OPTIONAL 
+- Clear Suricata `eve.json`:
+```bash
+> logs/eve.json
+```
 - PCAP save:
 ```bash
 # 1. Start capture in the background inside Suricata container
@@ -50,14 +60,12 @@ docker exec dlms-client python3 -u /attacks/fw_plain_transfer.py
 # 3. Flush and stop tcpdump cleanly
 sleep 0.5 && docker exec dlms-suricata pkill -INT tcpdump
 ```
-- Run Suricata against PCAP and display result
+- Run Suricata against a PCAP and display result:
 ```bash
-suricata -r pcaps/test.pcap -k none -l logs -S rules/dlms.rules
+suricata -r pcaps/fw-plain-transfer.pcap -k none -l logs -S rules/dlms.rules
 
 jq -r 'select(.event_type=="alert") | "\(.alert.signature_id): \(.alert.signature)"' logs/eve.json
 ```
-
-
 
 ## Suricata Rules (`rules/dlms.rules`)
 
