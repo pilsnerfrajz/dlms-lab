@@ -95,3 +95,8 @@ Scripts are mounted at `/attacks/` inside `dlms-client`:
 
 ## PCAPs (`pcaps/`)
 Packet captures for the different scripts are available. The names follow the same structure as the scripts or are self-explanatory.
+
+## License
+
+- **Scripts and Docker environment (`attacks/`, `client/`, `docker-compose.yaml`):** Licensed under [GPL-2.0-only](LICENSE).
+- **Suricata rules, PCAPs, and report (`rules/`, `pcaps/`, `*.pdf`):** Licensed under [MIT](rules/LICENSE).
