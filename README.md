@@ -2,7 +2,7 @@
 
 A containerized testbed for simulating DLMS/COSEM firmware transfer attacks (Class 18 `ImageTransfer`) and validating Suricata IDS detection rules across plaintext and encrypted traffic.
 
-For protocol analysis, packet structures, and rule design rationale, see the accompanying technical report.
+For protocol analysis, packet structures, and rule design rationale, see the accompanying [technical report](Detecting-DLMS-COSEM-Firmware-Attacks-with-Suricata.pdf).
 
 ## Requirements
 - Docker
