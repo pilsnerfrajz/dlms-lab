@@ -78,7 +78,7 @@ jq -r 'select(.event_type=="alert") | "\(.alert.signature_id): \(.alert.signatur
 * **Plaintext Stage Detection (`sid:1000001`, `sid:1000002`):** Matches cleartext `ACTION-Request` (`0xC3`) frames targeting Class 18 (`0x0012`), OBIS `0.0.44.0.0.255`, on `image_transfer_initiate` (Method `0x01`) and `image_activate` (Method `0x04`). Initiating a transfer resets the `dlms_image_verify` flowbit.
 * **Verification State Tracking (`sid:1000003`, `sid:1000004`):** Silently sets the `dlms_image_verify` flowbit when `image_transfer_verify` (Method `0x03`) is observed (`sid:1000003`) and triggers an additional alert if `image_activate` occurs without prior verification (`sid:1000004`).
 * **Encrypted Transfer Detection (`sid:1000005`):** Matches consecutive client-to-server `glo-action-request` (`0xCB`) frames with `APDU Length > 100` bytes across the reassembled TCP stream, rate-limited to one alert per destination every 10 seconds.
-* **Stream Reassembly Test (`sid:1000099`):** Fixed-offset variant of the `initiate` signature used with `split_packets.py` to demonstrate why `offset`/`depth` rules fail on segmented TCP traffic compared to relative matching.
+* **Stream Reassembly Test (`sid:1000099`):** Fixed-offset variant of the `initiate` signature used with `plain_split_packets.py` to demonstrate why `offset`/`depth` rules fail on segmented TCP traffic compared to relative matching.
 
 ## Scripts (`attacks/`)
 
@@ -92,3 +92,6 @@ Scripts are mounted at `/attacks/` inside `dlms-client`:
 * **`enc_benign_traffic_test.py`:** Simulates routine encrypted traffic (`GET`, `SET`, and small `ACTION` frames) to verify `sid:1000005` avoids false positives.
 * **`fw_enc_transfer.py`:** Simulates a small (512-byte) encrypted firmware transfer to test `sid:1000005`.
 * **`fw_enc_large_transfer.py`:** Simulates a large (10 KB) encrypted firmware transfer to test `sid:1000005` with larger block sizes.
+
+## PCAPs (`pcaps/`)
+Packet captures for the different scripts are available. The names follow the same structure as the scripts or are self-explanatory.
