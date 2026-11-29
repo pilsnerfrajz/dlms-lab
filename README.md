@@ -98,5 +98,5 @@ Packet captures for the different scripts are available. The names follow the sa
 
 ## License
 
-- **Scripts and Docker environment (`attacks/`, `client/`, `docker-compose.yaml`):** Licensed under [GPL-2.0-only](LICENSE).
+- **Scripts and Docker environment (`attacks/`, `client/`, `docker-compose.yaml`):** Licensed under [GPL-2.0-only](LICENSE) (due to Gurux dependencies).
 - **Suricata rules, PCAPs, and report (`rules/`, `pcaps/`, `*.pdf`):** Licensed under [MIT](rules/LICENSE).
