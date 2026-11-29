@@ -12,7 +12,7 @@ alert tcp any any -> any 4059 (msg:"DLMS/COSEM Class 18 Image Transfer Activate 
 
 
 # Offset test, should not trigger when split_packets.py runs, but may trigger sometimes if the packet is sent in one piece.
-alert tcp any any -> any 4059 (msg:"[TESTING WITH split_packets.py] DLMS/COSEM Class 18 Image Transfer Initiate (Fixed Offset)"; flow:to_server,established; content:"|00 01|"; offset:0; depth:2; content:"|c3|"; offset:8; depth:1; content:"|00 12 00 00 2c 00 00 ff 01|"; offset:11; depth:9; fast_pattern; sid:1000099; rev:1;)
+#alert tcp any any -> any 4059 (msg:"[TESTING WITH plain_split_packets.py] DLMS/COSEM Class 18 Image Transfer Initiate (Fixed Offset)"; flow:to_server,established; content:"|00 01|"; offset:0; depth:2; content:"|c3|"; offset:8; depth:1; content:"|00 12 00 00 2c 00 00 ff 01|"; offset:11; depth:9; fast_pattern; sid:1000099; rev:1;)
 
 ## ENCRYPTED TRANSFERS
 alert tcp any any -> any 4059 (msg:"DLMS/COSEM Encrypted Firmware Transfer Burst"; flow:to_server,established; content:"|00 01|"; byte_test:2,>,100,4,relative; content:"|cb|"; distance:6; within:1; content:"|00 01|"; distance:100; byte_test:2,>,100,4,relative; content:"|cb|"; distance:6; within:1; threshold:type limit, track by_dst, count 1, seconds 10; sid:1000005; rev:1;)
